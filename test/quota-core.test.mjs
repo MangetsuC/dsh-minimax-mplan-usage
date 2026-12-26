@@ -179,10 +179,12 @@ test('scheduler runs one request at a time and coalesces blocked requests', asyn
   scheduler.request()
   assert.equal(calls, 1)
   assert.equal(scheduler.pending, true)
+  assert.equal(scheduler.pendingDelayMs(), 20_000)
 
   await clock.advance(20_000)
   assert.equal(calls, 2)
   assert.equal(scheduler.pending, false)
+  assert.equal(scheduler.pendingDelayMs(), 0)
 
   // A new blocked attempt starts a fresh cooldown window.
   clock.set(61_000)
@@ -235,6 +237,7 @@ test('scheduler does not run on cooldown expiry without a pending request', asyn
     },
   })
   scheduler.request()
+  assert.equal(scheduler.pendingDelayMs(), 0)
   await clock.advance(59_999)
   assert.equal(calls, 1)
   await clock.advance(1)

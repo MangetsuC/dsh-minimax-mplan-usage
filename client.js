@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-minimax-usage',
+  id: 'dsh-minimax-mplan-usage',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
       'title': 'M Plan quota',
       'tooltip': 'M Plan weekly quota',
       'updating': 'Updating…',
-      'queued': 'Update queued',
+      'scheduledUpdate': '(scheduled in {seconds}s)',
       'refresh': 'Refresh',
       'noData': 'No quota data yet',
       'fiveHour': '5-hour window',
@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
       'resets': 'Resets {time}',
       'notApplicable': 'Not applicable',
       'unavailable': 'Unavailable',
-      'updated': 'Updated {time}',
+      'updated': 'Last updated {time}',
       'error.missing_credential': 'No MiniMax subscription key is available.',
       'error.invalid_credential': 'The MiniMax subscription key format is not valid.',
       'error.invalid_key': 'The current key cannot query M Plan quota.',
@@ -57,7 +57,7 @@ window.__ModuleLoader__.load({
       'title': 'M Plan 额度',
       'tooltip': 'M Plan 周额度',
       'updating': '正在更新…',
-      'queued': '已排队更新',
+      'scheduledUpdate': '（计划 {seconds}s 后更新）',
       'refresh': '刷新',
       'noData': '暂无额度数据',
       'fiveHour': '5 小时窗口',
@@ -67,7 +67,7 @@ window.__ModuleLoader__.load({
       'resets': '{time} 重置',
       'notApplicable': '当前档位不适用',
       'unavailable': '暂不可用',
-      'updated': '更新于 {time}',
+      'updated': '上次更新于 {time}',
       'error.missing_credential': '未找到可用的 MiniMax 订阅 Key。',
       'error.invalid_credential': 'MiniMax 订阅 Key 的格式不可用。',
       'error.invalid_key': '当前 Key 无法查询 M Plan 额度。',
@@ -254,6 +254,9 @@ window.__ModuleLoader__.load({
         font-size: 11px;
         line-height: 16px;
       }
+      .dsh-minimax-usage-countdown {
+        margin-left: 4px;
+      }
       .dsh-minimax-usage-error {
         margin-top: 4px;
         color: var(--dsw-alias-label-secondary);
@@ -362,6 +365,8 @@ window.__ModuleLoader__.load({
         error: null,
         loading: false,
         pending: false,
+        pendingRemainingMs: null,
+        receivedAt: 0,
       }
 
       function emit(next) {
@@ -394,6 +399,8 @@ window.__ModuleLoader__.load({
           error: normalizeError(raw.error),
           loading: raw.loading === true,
           pending: raw.pending === true,
+          pendingRemainingMs: finiteOrNull(raw.pendingRemainingMs),
+          receivedAt: performance.now(),
         })
       }
 
@@ -517,9 +524,14 @@ window.__ModuleLoader__.load({
     }
 
     function statusText(t, state) {
-      if (state.pending) return t('queued')
       if (state.loading) return t('updating')
       return null
+    }
+
+    function queuedSeconds(state, now) {
+      if (!state.pending || state.loading || state.pendingRemainingMs === null) return null
+      const elapsed = Math.max(0, now - state.receivedAt)
+      return Math.max(0, Math.ceil((state.pendingRemainingMs - elapsed) / 1000))
     }
 
     function renderWindow(t, label, windowValue) {
@@ -578,6 +590,7 @@ window.__ModuleLoader__.load({
       const buttonRef = useRef(null)
       const panelRef = useRef(null)
       const autoRequested = useRef(false)
+      const [clockNow, setClockNow] = useState(() => performance.now())
       const Portal = useDocumentPortal()
       const anchorName = `--dsh-minimax-usage-${useId().replace(/[^\w-]/g, '')}`
 
@@ -633,6 +646,16 @@ window.__ModuleLoader__.load({
         if (!open) return
         panelRef.current?.focus()
       }, [open])
+
+      const queued = state.pending && !state.loading && state.pendingRemainingMs !== null
+      useEffect(() => {
+        if (!open || !queued) return undefined
+        setClockNow(performance.now())
+        const timer = setInterval(() => setClockNow(performance.now()), 250)
+        return () => clearInterval(timer)
+      }, [open, queued, state.pendingRemainingMs, state.receivedAt])
+
+      const scheduledSeconds = queuedSeconds(state, clockNow)
 
       const toggle = () => {
         if (!open) void bridge.request('click')
@@ -699,6 +722,17 @@ window.__ModuleLoader__.load({
                 state.snapshot === null
                   ? (state.error ? null : t('noData'))
                   : t('updated', { time: formatDateTime(state.snapshot.fetchedAt) ?? '—' }),
+                scheduledSeconds === null
+                  ? null
+                  : h(
+                      'span',
+                      {
+                        className: 'dsh-minimax-usage-countdown',
+                        role: 'timer',
+                        'aria-live': 'off',
+                      },
+                      t('scheduledUpdate', { seconds: scheduledSeconds }),
+                    ),
                 state.error === null
                   ? null
                   : h(

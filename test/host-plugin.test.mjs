@@ -135,7 +135,14 @@ function makeHarness(options = {}) {
         on() {},
       }
       await route.handler({ method, url }, res)
-      return { status: statusCode, headers, body, res }
+      return {
+        status: statusCode,
+        headers,
+        get body() {
+          return body
+        },
+        res,
+      }
     },
     async state() {
       const response = await this.call('/__dsh-minimax-usage/state')
@@ -237,6 +244,9 @@ test('host plugin requests quota only after a minimax stream settles', async () 
     const state = await harness.state()
     assert.equal(harness.fetches.length, callsBefore)
     assert.equal(state.pending, true)
+    assert.equal(typeof state.pendingRemainingMs, 'number')
+    assert.ok(state.pendingRemainingMs > 0)
+    assert.ok(state.pendingRemainingMs <= 60_000)
   } finally {
     await harness.cleanup()
   }
@@ -256,6 +266,42 @@ test('host plugin resolves the minimax-cn provider profile credential reference'
     await waitFor(async () => (await harness.state()).snapshot !== null)
     assert.equal(harness.credentialRefSeen(), 'CUSTOM_MINIMAX_KEY')
     assert.equal(harness.fetches[0].authorization, 'Bearer test-subscription-key')
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('host plugin streams the pending countdown to connected clients', async () => {
+  const harness = makeHarness()
+  try {
+    const events = await harness.call('/__dsh-minimax-usage/events')
+    assert.equal(events.status, 200)
+    assert.match(events.headers['content-type'], /^text\/event-stream/)
+    assert.match(events.body, /"snapshot":null/)
+
+    await harness.call(
+      '/__dsh-minimax-usage/refresh',
+      'POST',
+      '/__dsh-minimax-usage/refresh?reason=no-data',
+    )
+    const lastFrame = () => {
+      const frames = events.body
+        .split('\n\n')
+        .filter(frame => frame.startsWith('data: '))
+      return JSON.parse(frames.at(-1).slice('data: '.length))
+    }
+    await waitFor(async () => lastFrame().snapshot !== null)
+
+    await harness.call(
+      '/__dsh-minimax-usage/refresh',
+      'POST',
+      '/__dsh-minimax-usage/refresh?reason=click',
+    )
+    await waitFor(async () => lastFrame().pending === true)
+    const frame = lastFrame()
+    assert.equal(typeof frame.pendingRemainingMs, 'number')
+    assert.ok(frame.pendingRemainingMs > 0)
+    assert.ok(frame.pendingRemainingMs <= 60_000)
   } finally {
     await harness.cleanup()
   }

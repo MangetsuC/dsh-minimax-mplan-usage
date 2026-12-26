@@ -22,7 +22,7 @@ import {
   isCredentialRefName,
 } from './lib/quota-core.js'
 
-export const name = 'minimax-usage'
+export const name = 'minimax-mplan-usage'
 export const inject = ['webServer', 'llm']
 
 const PROVIDER = 'minimax-cn'
@@ -140,6 +140,7 @@ export function apply(ctx) {
       error,
       loading: scheduler.running,
       pending: scheduler.pending,
+      pendingRemainingMs: scheduler.pendingDelayMs(),
     }
   }
 

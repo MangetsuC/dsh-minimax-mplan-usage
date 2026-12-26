@@ -1,4 +1,4 @@
 - insert:
-    - id: minimax-usage
-      name: dsh-minimax-usage
+    - id: minimax-mplan-usage
+      name: dsh-minimax-mplan-usage
       config: {}
