@@ -18,13 +18,14 @@ const SAMPLE = {
   base_resp: { status_code: 0, status_msg: 'success' },
 }
 
-function makeHarness() {
+function makeHarness(options = {}) {
   const routes = new Map()
   const listeners = new Map()
   const disposers = []
   const fetches = []
   const originalFetch = globalThis.fetch
   let credentialRefSeen = null
+  const resolvableRefs = new Set(options.resolvableRefs ?? ['MINIMAX_CN_API_KEY'])
 
   const ctx = {
     webServer: {
@@ -45,7 +46,7 @@ function makeHarness() {
         return {
           resolve(ref) {
             credentialRefSeen = ref
-            return Promise.resolve(ref === 'MINIMAX_CN_API_KEY'
+            return Promise.resolve(resolvableRefs.has(ref)
               ? { value: 'test-subscription-key', source: 'test' }
               : undefined)
           },
@@ -54,7 +55,21 @@ function makeHarness() {
       if (name === 'agentDefaultModel') {
         return { currentSelection: () => ({ provider: 'minimax-cn', model: 'MiniMax-M2.7' }) }
       }
-      if (name === 'config') return undefined
+      if (name === 'config') {
+        if (options.configuredRef === undefined) return undefined
+        return {
+          resolveConfigByPackage(packageName) {
+            if (packageName !== '@deepseek-ai/dsh-llm-pi-ai') return undefined
+            return {
+              providers: {
+                get: () => ({
+                  'minimax-cn': { apiKeyEnv: options.configuredRef },
+                }),
+              },
+            }
+          },
+        }
+      }
       return undefined
     },
     on(event, listener) {
@@ -222,6 +237,25 @@ test('host plugin requests quota only after a minimax stream settles', async () 
     const state = await harness.state()
     assert.equal(harness.fetches.length, callsBefore)
     assert.equal(state.pending, true)
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('host plugin resolves the minimax-cn provider profile credential reference', async () => {
+  const harness = makeHarness({
+    configuredRef: 'CUSTOM_MINIMAX_KEY',
+    resolvableRefs: ['CUSTOM_MINIMAX_KEY'],
+  })
+  try {
+    await harness.call(
+      '/__dsh-minimax-usage/refresh',
+      'POST',
+      '/__dsh-minimax-usage/refresh?reason=no-data',
+    )
+    await waitFor(async () => (await harness.state()).snapshot !== null)
+    assert.equal(harness.credentialRefSeen(), 'CUSTOM_MINIMAX_KEY')
+    assert.equal(harness.fetches[0].authorization, 'Bearer test-subscription-key')
   } finally {
     await harness.cleanup()
   }

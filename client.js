@@ -26,6 +26,7 @@ window.__ModuleLoader__.load({
       'tooltip': 'M Plan weekly quota',
       'updating': 'Updating…',
       'queued': 'Update queued',
+      'refresh': 'Refresh',
       'noData': 'No quota data yet',
       'fiveHour': '5-hour window',
       'weekly': 'Weekly window',
@@ -57,6 +58,7 @@ window.__ModuleLoader__.load({
       'tooltip': 'M Plan 周额度',
       'updating': '正在更新…',
       'queued': '已排队更新',
+      'refresh': '刷新',
       'noData': '暂无额度数据',
       'fiveHour': '5 小时窗口',
       'weekly': '周窗口',
@@ -172,6 +174,9 @@ window.__ModuleLoader__.load({
         min-height: 0;
         margin: 0;
       }
+      .dsh-minimax-usage-panel:focus {
+        outline: none;
+      }
       .dsh-minimax-usage-panel-header {
         display: flex;
         align-items: center;
@@ -183,6 +188,34 @@ window.__ModuleLoader__.load({
       .dsh-minimax-usage-status {
         color: var(--dsw-alias-label-tertiary);
         font-weight: 400;
+      }
+      .dsh-minimax-usage-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .dsh-minimax-usage-refresh {
+        padding: 2px 4px;
+        margin: -2px -4px -2px 0;
+        border: 0;
+        border-radius: var(--dsw-radius-sm);
+        background: transparent;
+        color: var(--dsw-alias-label-tertiary);
+        font: inherit;
+        font-size: 11px;
+        line-height: 16px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      @media (hover: hover) {
+        .dsh-minimax-usage-refresh:hover {
+          background: var(--dsw-alias-interactive-bg-hover);
+          color: var(--dsw-alias-label-secondary);
+        }
+      }
+      .dsh-minimax-usage-refresh:focus-visible {
+        outline: 2px solid var(--dsw-alias-state-business-primary);
+        outline-offset: 2px;
       }
       .dsh-minimax-usage-window {
         padding: 6px 0;
@@ -542,6 +575,7 @@ window.__ModuleLoader__.load({
     function QuotaWidget({ bridge, state, t, useDocumentPortal }) {
       const [open, setOpen] = useState(false)
       const rootRef = useRef(null)
+      const buttonRef = useRef(null)
       const panelRef = useRef(null)
       const autoRequested = useRef(false)
       const Portal = useDocumentPortal()
@@ -575,14 +609,29 @@ window.__ModuleLoader__.load({
           setOpen(false)
         }
         const dismissOnEscape = event => {
-          if (event.key === 'Escape') setOpen(false)
+          if (event.key === 'Escape') {
+            setOpen(false)
+            buttonRef.current?.focus()
+          }
+        }
+        const dismissOnOutsideClick = event => {
+          if (rootRef.current?.contains(event.target)) return
+          if (panelRef.current?.contains(event.target)) return
+          setOpen(false)
         }
         document.addEventListener('pointerdown', dismissOutside, true)
         document.addEventListener('keydown', dismissOnEscape)
+        document.addEventListener('click', dismissOnOutsideClick, true)
         return () => {
           document.removeEventListener('pointerdown', dismissOutside, true)
           document.removeEventListener('keydown', dismissOnEscape)
+          document.removeEventListener('click', dismissOnOutsideClick, true)
         }
+      }, [open])
+
+      useEffect(() => {
+        if (!open) return
+        panelRef.current?.focus()
       }, [open])
 
       const toggle = () => {
@@ -601,6 +650,8 @@ window.__ModuleLoader__.load({
                 className: 'dsh-minimax-usage-panel',
                 role: 'dialog',
                 'aria-label': t('title'),
+                tabIndex: -1,
+                'aria-busy': state.loading || state.pending ? true : undefined,
                 style: { positionAnchor: anchorName },
                 onClick: () => {
                   // The requirement makes a click on the opened card trigger
@@ -614,8 +665,30 @@ window.__ModuleLoader__.load({
                 h('span', null, t('title')),
                 h(
                   'span',
-                  { className: 'dsh-minimax-usage-status' },
-                  statusText(t, state) ?? '',
+                  { className: 'dsh-minimax-usage-header-actions' },
+                  statusText(t, state) === null
+                    ? null
+                    : h(
+                        'span',
+                        {
+                          className: 'dsh-minimax-usage-status',
+                          role: 'status',
+                          'aria-live': 'polite',
+                        },
+                        statusText(t, state),
+                      ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dsh-minimax-usage-refresh',
+                      onClick: event => {
+                        event.stopPropagation()
+                        void bridge.request('click')
+                      },
+                    },
+                    t('refresh'),
+                  ),
                 ),
               ),
               renderWindow(t, t('fiveHour'), state.snapshot?.fiveHour ?? null),
@@ -630,7 +703,11 @@ window.__ModuleLoader__.load({
                   ? null
                   : h(
                       'div',
-                      { className: 'dsh-minimax-usage-error' },
+                      {
+                        className: 'dsh-minimax-usage-error',
+                        role: 'status',
+                        'aria-live': 'polite',
+                      },
                       t(errorKey(state.error)),
                     ),
               ),
@@ -652,6 +729,7 @@ window.__ModuleLoader__.load({
           h(
             'button',
             {
+              ref: buttonRef,
               type: 'button',
               className: 'dsh-minimax-usage-button',
               'aria-label': accessibleLabel,
@@ -680,8 +758,9 @@ window.__ModuleLoader__.load({
         const projection = props.useProjection('modelSelection')
         const subagent = props.useSession(session => session.subagent)
         const state = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot)
-        const selectedProvider = projection?.next?.provider
-        const fallbackProvider = subagent === null || subagent === undefined
+        const projectionReady = projection !== undefined
+        const selectedProvider = projectionReady ? projection?.next?.provider : undefined
+        const fallbackProvider = projectionReady && (subagent === null || subagent === undefined)
           ? state.defaultProvider
           : null
         const provider = selectedProvider ?? fallbackProvider
