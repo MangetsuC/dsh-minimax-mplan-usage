@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MiniMax M Plan quota",
+    "description": "Shows the weekly MiniMax M Plan quota beside the composer statistics when the upcoming provider is minimax-cn. Open the details card to see 5-hour and weekly usage and reset times. Queries run after minimax-cn model requests, once while no data is available, and when the quota entry or its opened details card is clicked; all triggers share a 60-second minimum interval with at most one deferred request."
+  }
+}
