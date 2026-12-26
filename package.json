@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "description": "Shows MiniMax M Plan quota in the DSH composer status row.",
+  "author": "MangetsuC <mangetsuc@outlook.com>",
+  "license": "MIT",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -19,7 +21,8 @@
     "cordis.patch.yml",
     "locale",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs"
