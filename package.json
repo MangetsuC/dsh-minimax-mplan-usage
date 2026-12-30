@@ -1,6 +1,6 @@
 {
   "name": "dsh-minimax-mplan-usage",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Shows MiniMax M Plan quota in the DSH composer status row.",
   "author": "MangetsuC <mangetsuc@outlook.com>",
@@ -40,6 +40,6 @@
     }
   },
   "engines": {
-    "dsh": "^0.3.0-rc.3"
+    "dsh": "^0.3.0-rc.3 || ^0.4.0-rc.1"
   }
 }

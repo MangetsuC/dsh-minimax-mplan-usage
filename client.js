@@ -2,6 +2,8 @@ window.__ModuleLoader__.load({
   id: 'dsh-minimax-mplan-usage',
   factory(require) {
     const React = require('react')
+    // Provided by DSH's shared client baseline (the ui-primitives row).
+    const { Tooltip } = require('@deepseek-ai/dsh-client-ui-primitives/client')
     const h = React.createElement
     const {
       useEffect,
@@ -761,26 +763,35 @@ window.__ModuleLoader__.load({
             style: { anchorName },
           },
           h(
-            'button',
+            Tooltip,
             {
-              ref: buttonRef,
-              type: 'button',
-              className: 'dsh-minimax-usage-button',
-              'aria-label': accessibleLabel,
-              'aria-haspopup': 'dialog',
-              'aria-expanded': open,
-              title: accessibleLabel,
-              onClick: toggle,
+              label: accessibleLabel,
+              side: 'top',
+              portal: true,
+              delayMs: 200,
+              disabled: open,
             },
             h(
-              'span',
-              { className: 'dsh-minimax-usage-track', 'aria-hidden': true },
-              h('span', {
-                className: 'dsh-minimax-usage-fill',
-                style: { width: `${weeklyRemaining ?? 0}%` },
-              }),
+              'button',
+              {
+                ref: buttonRef,
+                type: 'button',
+                className: 'dsh-minimax-usage-button',
+                'aria-label': accessibleLabel,
+                'aria-haspopup': 'dialog',
+                'aria-expanded': open,
+                onClick: toggle,
+              },
+              h(
+                'span',
+                { className: 'dsh-minimax-usage-track', 'aria-hidden': true },
+                h('span', {
+                  className: 'dsh-minimax-usage-fill',
+                  style: { width: `${weeklyRemaining ?? 0}%` },
+                }),
+              ),
+              h('span', { className: 'dsh-minimax-usage-value' }, valueText),
             ),
-            h('span', { className: 'dsh-minimax-usage-value' }, valueText),
           ),
         ),
         card,
