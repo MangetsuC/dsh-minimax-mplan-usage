@@ -25,6 +25,7 @@ function makeHarness(options = {}) {
   const fetches = []
   const originalFetch = globalThis.fetch
   let credentialRefSeen = null
+  const settingsDescribeCalls = []
   const resolvableRefs = new Set(options.resolvableRefs ?? ['MINIMAX_CN_API_KEY'])
 
   const ctx = {
@@ -38,7 +39,12 @@ function makeHarness(options = {}) {
     },
     llm: {
       listConfigurableProviders() {
-        return [{ provider: 'minimax-cn', nativeAuth: { env: ['MINIMAX_CN_API_KEY'] } }]
+        return [{
+          provider: 'minimax-cn',
+          settingsNs: 'llm-pi-ai',
+          settingsPath: ['providers', 'minimax-cn'],
+          nativeAuth: { env: ['MINIMAX_CN_API_KEY'] },
+        }]
       },
     },
     get(name) {
@@ -55,18 +61,20 @@ function makeHarness(options = {}) {
       if (name === 'agentDefaultModel') {
         return { currentSelection: () => ({ provider: 'minimax-cn', model: 'MiniMax-M2.7' }) }
       }
-      if (name === 'config') {
-        if (options.configuredRef === undefined) return undefined
+      if (name === 'settings') {
         return {
-          resolveConfigByPackage(packageName) {
-            if (packageName !== '@deepseek-ai/dsh-llm-pi-ai') return undefined
-            return {
-              providers: {
-                get: () => ({
-                  'minimax-cn': { apiKeyEnv: options.configuredRef },
-                }),
+          describe(describeOptions) {
+            settingsDescribeCalls.push(describeOptions)
+            return [{
+              ns: 'llm-pi-ai',
+              value: {
+                providers: {
+                  'minimax-cn': options.configuredRef === undefined
+                    ? {}
+                    : { apiKeyEnv: options.configuredRef },
+                },
               },
-            }
+            }]
           },
         }
       }
@@ -108,6 +116,7 @@ function makeHarness(options = {}) {
     routes,
     listeners,
     fetches,
+    settingsDescribeCalls,
     credentialRefSeen: () => credentialRefSeen,
     async call(path, method = 'GET', url = path) {
       const route = routes.get(path)
@@ -252,7 +261,7 @@ test('host plugin requests quota only after a minimax stream settles', async () 
   }
 })
 
-test('host plugin resolves the minimax-cn provider profile credential reference', async () => {
+test('host plugin reads the minimax-cn credential reference from live settings', async () => {
   const harness = makeHarness({
     configuredRef: 'CUSTOM_MINIMAX_KEY',
     resolvableRefs: ['CUSTOM_MINIMAX_KEY'],
@@ -266,6 +275,8 @@ test('host plugin resolves the minimax-cn provider profile credential reference'
     await waitFor(async () => (await harness.state()).snapshot !== null)
     assert.equal(harness.credentialRefSeen(), 'CUSTOM_MINIMAX_KEY')
     assert.equal(harness.fetches[0].authorization, 'Bearer test-subscription-key')
+    assert.equal(harness.settingsDescribeCalls.length, 1)
+    assert.equal(harness.settingsDescribeCalls[0].redactSecrets, true)
   } finally {
     await harness.cleanup()
   }

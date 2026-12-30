@@ -39,7 +39,7 @@ dsh plugin --profile web add github:MangetsuC/dsh-minimax-mplan-usage
 
 ## 密钥与凭据
 
-默认使用 provider 路由的 `apiKeyEnv` 引用；如果无法从当前 provider 配置读取，则回退到 `minimax-cn` 的内置环境引用 `MINIMAX_CN_API_KEY`。查询时通过 DSH `ctx.credentials.resolve()` 解析，库内已保存的值优先于环境变量；解析在每次查询时进行，不缓存密钥。
+通过 DSH 设置服务读取 `minimax-cn` provider 路由当前生效的 `apiKeyEnv` 引用；如果无法读取，则回退到该 provider 声明的首个 native auth 环境引用，再回退到 `minimax-cn` 的内置环境引用 `MINIMAX_CN_API_KEY`。查询时通过 DSH `ctx.credentials.resolve()` 解析，库内已保存的值优先于环境变量；解析在每次查询时进行，不缓存密钥。
 
 该接口要求 M Plan 订阅 Key。普通按量计费 API Key 即使可用于模型调用，也可能无法查询 M Plan 额度。
 
@@ -56,6 +56,10 @@ npm test
 测试使用 Node 内置测试运行器，覆盖额度响应解析与 60 秒冷却/单次延后合并调度。
 
 ## 版本更新
+
+### 0.1.2
+
+- 通过 `settings.describe()` 读取 provider 当前生效的 `apiKeyEnv`，适配 DSH 0.4 移除 Host `config` 服务后的配置访问方式；同时保留对 0.3 的兼容。
 
 ### 0.1.1
 

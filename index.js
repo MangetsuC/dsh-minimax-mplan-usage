@@ -160,16 +160,43 @@ export function apply(ctx) {
   }
 
   function resolveCredentialRef() {
+    let entry
     try {
-      const config = ctx.get('config')?.resolveConfigByPackage?.('@deepseek-ai/dsh-llm-pi-ai')
-      const providers = config?.providers?.get?.()
-      const configured = providers?.[PROVIDER]?.apiKeyEnv
-      if (isCredentialRefName(configured)) return configured
+      entry = ctx.llm.listConfigurableProviders().find(provider => provider.provider === PROVIDER)
+    } catch {
+      entry = undefined
+    }
+    try {
+      const settings = ctx.get('settings')
+      const namespace = entry?.settingsNs
+      const settingsPath = entry?.settingsPath
+      if (
+        typeof namespace === 'string'
+        && Array.isArray(settingsPath)
+        && typeof settings?.describe === 'function'
+      ) {
+        const descriptor = settings.describe({ redactSecrets: true })
+          .find(candidate => candidate?.ns === namespace)
+        let profile = descriptor?.value
+        for (const segment of settingsPath) {
+          if (
+            profile === null
+            || typeof profile !== 'object'
+            || typeof segment !== 'string'
+            || !Object.hasOwn(profile, segment)
+          ) {
+            profile = undefined
+            break
+          }
+          profile = profile[segment]
+        }
+        const configured = profile?.apiKeyEnv
+        if (isCredentialRefName(configured)) return configured
+      }
     } catch {
       // Fall through to the installed provider's native auth metadata.
     }
     try {
-      const entry = ctx.llm.listConfigurableProviders().find(provider => provider.provider === PROVIDER)
       const native = entry?.nativeAuth?.env?.[0]
       if (isCredentialRefName(native)) return native
     } catch {

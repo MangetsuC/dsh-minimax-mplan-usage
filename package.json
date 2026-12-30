@@ -1,6 +1,6 @@
 {
   "name": "dsh-minimax-mplan-usage",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Shows MiniMax M Plan quota in the DSH composer status row.",
   "author": "MangetsuC <mangetsuc@outlook.com>",
